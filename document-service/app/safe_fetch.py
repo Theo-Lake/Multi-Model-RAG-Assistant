@@ -11,6 +11,7 @@ import httpx
 
 MAX_BYTES = 20 * 1024 * 1024  # 20 MB
 MAX_REDIRECTS = 3
+MAX_SECONDS = 30
 
 
 # Raised when a link is not allowed, so it can be told apart from other errors.
@@ -29,9 +30,14 @@ async def resolve_public_ip(url):
         raise UnsafeUrl("Only ports 80 and 443 are allowed")
 
     # Ask DNS which IPs the name points to. Only IPv4, so there are no IPv6 forms to check.
-    found = await asyncio.get_running_loop().getaddrinfo(
-        url.host, url.port or 443, family=socket.AF_INET, type=socket.SOCK_STREAM
-    )
+    # A name that doesn't exist (gaierror) or can't be looked up (UnicodeError) gets the same
+    # error as a private address, so nobody can find out which internal names exist.
+    try:
+        found = await asyncio.get_running_loop().getaddrinfo(
+            url.host, url.port or 443, family=socket.AF_INET, type=socket.SOCK_STREAM
+        )
+    except (socket.gaierror, UnicodeError):
+        raise UnsafeUrl("This address can't be reached") from None
     # Each DNS answer is a tuple. entry[4][0] is the IP in it, as text.
     ips = [ipaddress.ip_address(entry[4][0]) for entry in found]
     # Every IP must be on the public internet. This blocks 127.0.0.1 (this machine),
@@ -44,7 +50,7 @@ async def resolve_public_ip(url):
 # Downloads the PDF at a link and returns its bytes. Every address is checked before we connect.
 async def fetch_pdf(link):
     # The whole download, redirects included, must finish within 30 seconds.
-    async with asyncio.timeout(30):
+    async with asyncio.timeout(MAX_SECONDS):
         # "with" sets things up at the start and cleans up at the end, even after an error.
         # follow_redirects=False: we follow redirects ourselves, so each new address is checked.
         # trust_env=False: ignore proxy settings from environment variables.
