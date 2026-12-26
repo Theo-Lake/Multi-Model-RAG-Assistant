@@ -46,18 +46,6 @@ public class MessageService {
 
   public static final String NO_CONTEXT_MODEL = "MARP Assistant";
 
-  // Rule 3 of both prompts below: how the LLM cites a passage. Put in at {citation_rule}.
-  private static final String CITATION_RULE =
-      """
-      3. End every sentence that states a fact with the number of its passage in square \
-      brackets, for example: "The fee is 20 pounds [2]." Use only the passage numbers below. \
-      Do not write titles, page numbers or links as citations, and do not write "According to \
-      Passage". Do this even if earlier answers in this chat have no numbers. \
-      Every answer must cite at least two different passages, for example: "The fee is 20 \
-      pounds [2]. It must be paid within 10 days [5]." Cite only passages that support what \
-      you say. If only one passage does, cite that one.\
-      """;
-
   // Rules for the LLM. The MARP passages are appended after them in buildPrompt.
   // The LLM only cites passage numbers, e.g. [2]. addCitations replaces them with the real source.
   private static final String SYSTEM_PROMPT =
@@ -70,7 +58,13 @@ public class MessageService {
       guess what the regulations "usually" say.
       2. Never invent or change numbers, percentages, deadlines, dates, regulation numbers or \
       names. Quote them exactly as they appear in the passages.
-      {citation_rule}
+      3. End every sentence that states a fact with the number of its passage in square \
+      brackets, for example: "The fee is 20 pounds [2]." Use only the passage numbers below. \
+      Do not write titles, page numbers or links as citations, and do not write "According to \
+      Passage". Do this even if earlier answers in this chat have no numbers. \
+      Every answer must cite at least two different passages, for example: "The fee is 20 \
+      pounds [2]. It must be paid within 10 days [5]." Cite only passages that support what \
+      you say. If only one passage does, cite that one.
       4. If the passages answer only part of the question, answer that part and say clearly \
       which part is not covered in MARP.
       5. If the passages do not answer the question, reply only: "I could not find this in \
@@ -87,8 +81,7 @@ public class MessageService {
 
       MARP passages:
 
-      """
-          .replace("{citation_rule}", CITATION_RULE);
+      """;
 
   // Rules for the LLM when an uploaded PDF is the source. {title} is replaced with its title, and
   // its passages are appended after the rules in buildPrompt.
@@ -101,7 +94,11 @@ public class MessageService {
       guess.
       2. Never invent or change numbers, percentages, deadlines, dates or names. Quote them \
       exactly as they appear in the passages.
-      {citation_rule}
+      3. End every sentence that states a fact with the number of its passage in square \
+      brackets, such as [2] or [1, 3]. Use only the passage numbers below. Do not write \
+      titles, page numbers or links as citations, and do not write "According to Passage". Do \
+      this even if earlier answers in this chat have no numbers. Cite only passages that \
+      support what you say.
       4. If the passages answer only part of the question, answer that part and say clearly \
       which part is not covered in the document.
       5. If the passages do not answer the question, reply only: "I could not find this in \
@@ -112,8 +109,7 @@ public class MessageService {
 
       Document passages:
 
-      """
-          .replace("{citation_rule}", CITATION_RULE);
+      """;
 
   // A citation written by the LLM: [2], [1, 3], [1 and 3], [Passage 2] or [2, MD 3.1], also
   // with "Passage" in front, or Passage 2 without brackets. Anything after the passage numbers,
