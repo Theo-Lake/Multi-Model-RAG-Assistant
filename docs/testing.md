@@ -1,11 +1,11 @@
 # Testing
 
-We have 83 tests. They check each service on its own, the orchestrator with a database, the whole app in a browser, and how often the chatbot cites the right source.
+We have 84 tests. They check each service on its own, the orchestrator with a database, the whole app in a browser, and how often the chatbot cites the right source.
 
 | Part | Tests | Tool | Runs in CI |
 |---|---|---|---|
 | Orchestrator | 29 | JUnit, Mockito | ✅ |
-| Python services | 33 | pytest | ✅ |
+| Python services | 34 | pytest | ✅ |
 | Frontend, unit | 17 | Vitest | ✅ |
 | End-to-end | 3 | Playwright | ✅ |
 | Test catalogue | 1 (15 questions) | Playwright | ❌ run by hand |
@@ -26,11 +26,11 @@ The tests use an in-memory H2 database. The LLM proxy and the retrieval service 
 | `MessageIntegrationTest` (1) | A question and its answer are saved, from the endpoint down to the database |
 | `ApplicationSmokeTest` (3) | The app starts, connects to the database and answers a request |
 
-## Python services (33)
+## Python services (34)
 
 | Service | What the tests check |
 |---|---|
-| document-service (17) | Every PDF link on the MARP page is found once, ingesting sends both document events, an uploaded PDF is saved and sent on while a non-PDF is refused, and `safe_fetch` only downloads from public addresses (13 tests: private addresses, unknown names, redirects, size and time limits) |
+| document-service (18) | Every PDF link on the MARP page is found once, ingesting sends both document events, an uploaded PDF is saved and sent on while a non-PDF is refused, its status counts the documents ahead of it, and `safe_fetch` only downloads from public addresses (13 tests: private addresses, unknown names, redirects, size and time limits) |
 | chunking-service (2) | Long pages are split with an overlap, and chunks keep their page and citation data |
 | embedding-service (8) | Vectors come back with the right ID and in the right order, invalid requests are rejected, and similar texts are closer to each other |
 | indexing-service (2) | Chunks are saved with their citation data, and a document without text saves nothing |

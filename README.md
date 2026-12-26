@@ -60,7 +60,8 @@ docker compose down -v    # also deletes the database, Qdrant and uploaded PDF v
 In the sidebar, above the model button, there is an **Upload a PDF** box. Drop a PDF on it, or click it to choose one.
 
 - The PDF must have selectable text (a scanned PDF is refused) and be 20 MB or smaller.
-- When it's uploaded, the top bar shows `Source: <file name>`. Indexing takes a few more seconds, so wait a moment before the first question.
+- When it's uploaded, the top bar shows `Source: <file name>` and a spinner while it's indexed, with how many documents are still ahead of it.
+  Questions can be sent once it's done. Right after the app starts this can take a few minutes, because MARP is indexed first.
 - Questions are then answered only from that PDF, with citations that open it on the right page.
 - Click the X next to the source to go back to MARP. Starting a new chat also goes back to MARP; switching to another chat doesn't.
 

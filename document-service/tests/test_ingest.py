@@ -2,6 +2,7 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
+from app.consumer import mark_indexed, pending
 from app.main import app
 from app.models import Document, Page
 
@@ -66,3 +67,34 @@ def test_upload_refuses_files_that_are_not_pdfs(tmp_path):
     assert response.status_code == 400
     assert list(tmp_path.iterdir()) == []
     publish_events.assert_not_awaited()
+
+
+# DOC-9 (Unit): an upload is not ready while documents ahead of it are still being indexed,
+# and is ready once its own chunks.indexed event has arrived.
+def test_upload_status_counts_documents_ahead(tmp_path):
+    document = Document(
+        title="Rules", url=URL, published=None, pages=[Page(page_number=1, text="Rule 1")]
+    )
+    pending[:] = ["https://www.lancaster.ac.uk/media/Appeals.pdf"]  # a MARP PDF still in progress
+
+    try:
+        with (
+            patch("app.main.UPLOAD_DIR", tmp_path),
+            patch("app.main.extract_pdf", return_value=document),
+            patch("app.main.publish_events", AsyncMock()),
+        ):
+            client = TestClient(app)
+            url = client.post(
+                "/documents/upload", files={"file": ("Rules.pdf", b"%PDF-1.7", "application/pdf")}
+            ).json()["url"]
+
+        def status():
+            return client.get("/documents/status", params={"url": url}).json()
+
+        assert status() == {"ready": False, "ahead": 1}
+        mark_indexed("https://www.lancaster.ac.uk/media/Appeals.pdf")
+        assert status() == {"ready": False, "ahead": 0}
+        mark_indexed(url)
+        assert status() == {"ready": True, "ahead": 0}
+    finally:
+        pending.clear()

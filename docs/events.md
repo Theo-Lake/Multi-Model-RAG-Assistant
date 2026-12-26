@@ -9,7 +9,7 @@ Answering a question doesn't use events, only HTTP (see [api.md](api.md)).
 | `DocumentExtracted` | `document.extracted` | document-service | chunking-service |
 | `DocumentChunked` | `document.chunked` | chunking-service | embedding-service |
 | `ChunksEmbedded` | `chunks.embedded` | embedding-service | indexing-service |
-| `ChunksIndexed` | `chunks.indexed` | indexing-service | nothing yet |
+| `ChunksIndexed` | `chunks.indexed` | indexing-service | document-service, to show upload progress |
 
 ## Flow
 
@@ -125,7 +125,7 @@ The same chunks, each with its vector (`embedding`), plus the model that made th
 
 ### ChunksIndexed
 
-One per PDF, sent once all its chunks are in Qdrant.
+One per PDF, sent once all its chunks are in Qdrant. The document service reads it to know when an uploaded PDF is ready (`GET /documents/status`).
 
 ```json
 { "title": "Collaborative Teaching Partnerships", "url": ".../marp/CTP.pdf", "chunk_count": 178, "collection": "marp_chunks" }
@@ -139,4 +139,4 @@ Open http://localhost:15672 (`guest` / `guest`) and go to **Queues**, or run:
 docker compose exec rabbitmq rabbitmqctl list_queues name messages
 ```
 
-After an ingestion, `document.discovered` and `chunks.indexed` keep filling up because nothing reads them yet. The other three should be empty.
+After an ingestion, `document.discovered` keeps filling up because nothing reads it yet. The other four should be empty.

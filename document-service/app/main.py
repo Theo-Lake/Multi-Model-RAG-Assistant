@@ -11,11 +11,18 @@ from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.consumer import pending, run_consumer
 from app.discovery import URL, fetch_html, parse_pdf_links
 from app.downloader import download_all
 from app.events import DOCUMENT_DISCOVERED_QUEUE, DOCUMENT_EXTRACTED_QUEUE, publish_events
 from app.extractor import extract_pdf
-from app.models import DocumentDiscovered, DocumentExtracted, IngestResponse, UploadResponse
+from app.models import (
+    DocumentDiscovered,
+    DocumentExtracted,
+    DocumentStatus,
+    IngestResponse,
+    UploadResponse,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -37,12 +44,16 @@ async def ingest_on_startup():
 @asynccontextmanager
 async def lifespan(app):
     task = asyncio.create_task(ingest_on_startup())
+    consumer = asyncio.create_task(run_consumer())
     yield
     task.cancel()
+    consumer.cancel()
 
 
 app = FastAPI(lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=[CORS_ALLOWED_ORIGIN], allow_methods=["POST"])
+app.add_middleware(
+    CORSMiddleware, allow_origins=[CORS_ALLOWED_ORIGIN], allow_methods=["GET", "POST"]
+)
 app.mount("/documents/files", StaticFiles(directory=UPLOAD_DIR, check_dir=False), name="files")
 
 
@@ -66,6 +77,7 @@ async def ingest_documents():
     logger.info("Downloaded %s PDFs, %s failed", len(downloaded), len(failed))
     documents = [extract_pdf(document) for document in downloaded]
 
+    pending.extend(document.url for document in documents)
     await publish_events(
         DOCUMENT_EXTRACTED_QUEUE,
         [DocumentExtracted(document=document) for document in documents],
@@ -111,7 +123,17 @@ async def upload_document(file: UploadFile):
 
     UPLOAD_DIR.mkdir(exist_ok=True)
     (UPLOAD_DIR / file_name).write_bytes(content)
+    pending.append(url)
     await publish_events(DOCUMENT_EXTRACTED_QUEUE, [DocumentExtracted(document=document)])
     logger.info("Uploaded %s as %s", title, file_name)
 
     return UploadResponse(title=title, url=url)
+
+
+# Whether an uploaded PDF is indexed yet, and how many documents are still ahead of it.
+# A url that is not pending (also after a restart of this service) counts as ready.
+@app.get("/documents/status", response_model=DocumentStatus)
+def document_status(url: str):
+    if url not in pending:
+        return DocumentStatus(ready=True, ahead=0)
+    return DocumentStatus(ready=False, ahead=pending.index(url))

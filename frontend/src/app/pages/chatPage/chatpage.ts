@@ -19,6 +19,8 @@ import { ChatResponse } from '../../models/chat/chatResponse';
 import { MessageResponse } from '../../models/message/messageResponse';
 
 const JUDGING_MESSAGE_MS = 2000;
+// How often to ask whether an uploaded PDF is indexed yet.
+const INDEXING_POLL_MS = 2000;
 
 // Must match MessageService.NO_CONTEXT_MODEL in the orchestrator.
 const NO_CONTEXT_MODEL = 'MARP Assistant';
@@ -54,11 +56,24 @@ export class Chatpage implements OnInit {
   sourceNotice = signal('');
   // True while a file is dragged over the upload box.
   draggingPdf = false;
+  // While the uploaded PDF is being indexed: how many documents are ahead of it. null: ready.
+  indexingAhead = signal<number | null>(null);
+  isIndexing = computed(() => this.indexingAhead() !== null);
+  indexingText = computed(() => {
+    const ahead = this.indexingAhead();
+    if (!ahead) {
+      return 'Indexing your PDF...';
+    }
+    return `Indexing: ${ahead} ${ahead === 1 ? 'document' : 'documents'} ahead of yours`;
+  });
 
-  // New questions wait until the reply has arrived and (with the council) two models are ticked.
-  // The text box keeps what was typed meanwhile.
+  // New questions wait until the reply has arrived, (with the council) two models are ticked and
+  // an uploaded PDF is indexed. The text box keeps what was typed meanwhile.
   canSend = computed(
-    () => !this.isLoading() && (!this.isCouncil() || this.councilModels().length === COUNCIL_SIZE),
+    () =>
+      !this.isLoading() &&
+      !this.isIndexing() &&
+      (!this.isCouncil() || this.councilModels().length === COUNCIL_SIZE),
   );
 
   selectedModelLabel = computed(() => {
@@ -167,10 +182,34 @@ export class Chatpage implements OnInit {
     this.messageService.uploadDocument(file).subscribe({
       next: (uploaded) => {
         this.source.set(uploaded);
-        this.sourceNotice.set('Uploaded. Indexing may take a few seconds.');
+        this.sourceNotice.set('');
+        this.indexingAhead.set(0);
+        this.watchIndexing(uploaded.url);
       },
       error: (err) => {
         this.sourceNotice.set(`Upload failed: ${err.error?.detail ?? 'please try again.'}`);
+      },
+    });
+  }
+
+  // Asks every few seconds until the PDF is indexed. Stops when another source is chosen.
+  private watchIndexing(url: string): void {
+    this.messageService.documentStatus(url).subscribe({
+      next: (status) => {
+        if (this.source()?.url !== url) {
+          return;
+        }
+        if (status.ready) {
+          this.indexingAhead.set(null);
+          return;
+        }
+        this.indexingAhead.set(status.ahead);
+        setTimeout(() => this.watchIndexing(url), INDEXING_POLL_MS);
+      },
+      error: () => {
+        if (this.source()?.url === url) {
+          setTimeout(() => this.watchIndexing(url), INDEXING_POLL_MS);
+        }
       },
     });
   }
@@ -179,6 +218,7 @@ export class Chatpage implements OnInit {
   useMarp(): void {
     this.source.set(null);
     this.sourceNotice.set('');
+    this.indexingAhead.set(null);
   }
 
   sendMessage(text: string): void {

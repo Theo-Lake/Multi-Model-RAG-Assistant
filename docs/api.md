@@ -239,6 +239,17 @@ The file name the browser sends is only used for the title, never as a path.
 Errors: `400` if the file doesn't start with `%PDF` or can't be read as a PDF; `413` if it's larger than 20 MB;
 `422` if no text can be extracted, for example from a scanned PDF. Nothing is saved or published in these cases.
 
+### `GET /documents/status?url=<url>`
+
+Says whether an uploaded PDF is indexed yet. `url` is the `url` returned by the upload. The frontend asks every 2 seconds and blocks questions until `ready` is `true`.
+
+```json
+{ "ready": false, "ahead": 12 }
+```
+
+`ahead` is how many documents are still in the pipeline before this one. The service keeps a list of the documents it has sent on that aren't indexed yet,
+and removes each one when its `ChunksIndexed` event arrives. The list is kept in memory, so after a restart of the service every url counts as ready.
+
 ### `GET /documents/files/<uuid>.pdf`
 
 Returns an uploaded PDF. Citations of uploaded PDFs link here, with `#page=N` added by the frontend. `404` if the file doesn't exist.

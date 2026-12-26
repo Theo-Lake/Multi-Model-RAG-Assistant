@@ -81,6 +81,12 @@
       <h1 class="title">Multi-Model-RAG-Assistant</h1>
       <div class="source">
         <span>Source: {{ source()?.title ?? 'MARP' }}</span>
+        @if (isIndexing()) {
+          <span class="indexing" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            {{ indexingText() }}. Questions can be sent when it's done.
+          </span>
+        }
         @if (source()) {
           <app-icon-button icon="X" ariaLabel="Stop using this PDF" (clicked)="useMarp()" />
         }

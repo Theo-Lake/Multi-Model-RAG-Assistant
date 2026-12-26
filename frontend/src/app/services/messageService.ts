@@ -30,4 +30,12 @@ export class MessageService {
       form,
     );
   }
+
+  // Whether an uploaded PDF is indexed yet, and how many documents are still ahead of it.
+  documentStatus(url: string) {
+    return this.http.get<{ ready: boolean; ahead: number }>(
+      `${environment.documentServiceUrl}/documents/status`,
+      { params: { url } },
+    );
+  }
 }

@@ -36,3 +36,8 @@ class DocumentExtracted(BaseModel):
 class UploadResponse(BaseModel):
     title: str
     url: str
+
+
+class DocumentStatus(BaseModel):
+    ready: bool
+    ahead: int

@@ -54,7 +54,9 @@ Solid lines are synchronous calls. Dotted lines are asynchronous events.
 | chunking-service | embedding-service | RabbitMQ `document.chunked` | Pass on the chunks |
 | embedding-service | indexing-service | RabbitMQ `chunks.embedded` | Pass on the chunks with their vectors |
 | indexing-service | Qdrant | HTTP (qdrant-client) | Save the chunks and vectors |
-| document-service, indexing-service | nobody yet | RabbitMQ `document.discovered`, `chunks.indexed` | Show progress |
+| indexing-service | document-service | RabbitMQ `chunks.indexed` | Know when an uploaded PDF is ready |
+| frontend | document-service | HTTP `GET /documents/status` | Show upload progress, block questions until it's indexed |
+| document-service | nobody yet | RabbitMQ `document.discovered` | Show progress |
 | llm-proxy | OpenRouter | HTTPS | LLM call |
 
 Answering a question is synchronous because the user is waiting for the reply.
