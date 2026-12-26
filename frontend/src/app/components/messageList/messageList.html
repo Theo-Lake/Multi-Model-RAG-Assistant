@@ -1,4 +1,4 @@
-<section class="message-list-container" aria-live="polite" aria-busy="{{ isLoading }}">
+<section #scroller class="message-list-container" aria-live="polite" aria-busy="{{ isLoading }}">
   @if (messages.length === 0 && !isLoading) {
     <p class="empty-state">Ask a question about the Manual of Academic Practices.</p>
   }
