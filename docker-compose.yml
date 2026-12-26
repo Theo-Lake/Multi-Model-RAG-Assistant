@@ -144,6 +144,10 @@ services:
     container_name: LU-MARP_CHATBOT-document-service
     environment:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8001}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:4200}
+    volumes:
+      - uploads-data:/app/uploads
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -281,3 +285,4 @@ networks:
 volumes:
   postgres-data:
   qdrant-data:
+  uploads-data:

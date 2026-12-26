@@ -1,6 +1,6 @@
 # Events
 
-We load the MARP documents with events. Four services each do one step and pass the result on through RabbitMQ, without calling each other directly.
+We load the MARP documents, and uploaded PDFs, with events. Four services each do one step and pass the result on through RabbitMQ, without calling each other directly.
 Answering a question doesn't use events, only HTTP (see [api.md](api.md)).
 
 | Event | Queue | Sent by | Read by |
@@ -34,6 +34,7 @@ sequenceDiagram
 ```
 
 1. **Document service** finds the PDF links on the MARP page, downloads the PDFs and extracts the text of each page. It does this on start-up, or when you call `POST /documents/ingest`.
+   An uploaded PDF (`POST /documents/upload`) only sends a `DocumentExtracted` event, and then goes through the same steps.
 2. **Chunking service** splits each page into chunks of 100 words, with a 25-word overlap. A chunk never crosses a page, so we always know which page to cite.
 3. **Embedding service** adds a vector to each chunk, made from the document title and the chunk text.
 4. **Indexing service** saves the chunks in the `marp_chunks` collection in Qdrant.

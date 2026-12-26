@@ -48,6 +48,13 @@ export class Chatpage implements OnInit {
   // True while the AI Council's judge is (probably) choosing between the two answers.
   judging = signal(false);
 
+  // The uploaded PDF that questions are about. null: MARP.
+  source = signal<{ title: string; url: string } | null>(null);
+  // Upload progress, errors and hints, shown under the upload box.
+  sourceNotice = signal('');
+  // True while a file is dragged over the upload box.
+  draggingPdf = false;
+
   // New questions wait until the reply has arrived and (with the council) two models are ticked.
   // The text box keeps what was typed meanwhile.
   canSend = computed(
@@ -71,6 +78,7 @@ export class Chatpage implements OnInit {
   }
 
   startNewConversation(): void {
+    this.useMarp();
     this.isCreatingConversation = true;
     this.newConversationTitle = '';
     this.messages.set([]);
@@ -134,6 +142,45 @@ export class Chatpage implements OnInit {
     });
   }
 
+  // The value is cleared, so choosing the same file again still counts as a change.
+  choosePdf(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) {
+      this.uploadPdf(file);
+    }
+  }
+
+  dropPdf(event: DragEvent): void {
+    event.preventDefault();
+    this.draggingPdf = false;
+    const file = event.dataTransfer?.files[0];
+    if (file) {
+      this.uploadPdf(file);
+    }
+  }
+
+  uploadPdf(file: File): void {
+    this.sourceNotice.set(`Uploading ${file.name}...`);
+
+    this.messageService.uploadDocument(file).subscribe({
+      next: (uploaded) => {
+        this.source.set(uploaded);
+        this.sourceNotice.set('Uploaded. Indexing may take a few seconds.');
+      },
+      error: (err) => {
+        this.sourceNotice.set(`Upload failed: ${err.error?.detail ?? 'please try again.'}`);
+      },
+    });
+  }
+
+  // Questions go to MARP again.
+  useMarp(): void {
+    this.source.set(null);
+    this.sourceNotice.set('');
+  }
+
   sendMessage(text: string): void {
     if (this.canSend() == false) {
       return;
@@ -166,7 +213,8 @@ export class Chatpage implements OnInit {
     const model = this.selectedModel();
     this.loadingModels.set([model]);
 
-    this.messageService.createMessage({ content: text, model }, chatId).subscribe({
+    const request = { content: text, model, documentUrl: this.source()?.url };
+    this.messageService.createMessage(request, chatId).subscribe({
       next: (replies) => {
         const reply = replies.find((m) => m.role === 'assistant');
         if (reply) {
@@ -222,7 +270,8 @@ export class Chatpage implements OnInit {
     const asked = this.councilModels();
     this.loadingModels.set(asked);
 
-    this.messageService.askCouncil({ content: text, models: asked }, chatId).subscribe({
+    const request = { content: text, models: asked, documentUrl: this.source()?.url };
+    this.messageService.askCouncil(request, chatId).subscribe({
       next: (replies) => {
         if (isFirstMessage) {
           this.updateChatTitle(chatId);

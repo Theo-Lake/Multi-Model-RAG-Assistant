@@ -23,6 +23,7 @@ flowchart LR
     MARP[(MARP website)]
 
     FE -->|HTTP| BE
+    FE -->|HTTP| DS
     BE -->|HTTP| RS
     BE -->|HTTP| LP
     RS -->|HTTP| ES
@@ -42,6 +43,7 @@ Solid lines are synchronous calls. Dotted lines are asynchronous events.
 | From | To | How | What for |
 |---|---|---|---|
 | frontend | orchestrator | HTTP | All chat actions |
+| frontend | document-service | HTTP `POST /documents/upload` | Upload a PDF to ask questions about |
 | orchestrator | retrieval-service | HTTP `POST /search` | Get the 10 closest chunks for a question |
 | orchestrator | llm-proxy | HTTP `POST /llm/generate` | Get the answer |
 | orchestrator | llm-proxy | HTTP `POST /llm/council` | AI Council: two answers, the judge's choice first |
@@ -80,7 +82,7 @@ sequenceDiagram
     RS->>Q: nearest chunks
     Q-->>RS: chunks + metadata
     RS-->>BE: results
-    BE->>BE: drop chunks with score below 0.57
+    BE->>BE: drop chunks with score below 0.57 (MARP only)
     alt no chunk left, or retrieval failed
         BE->>DB: save fixed "couldn't find anything" answer
     else at least one chunk
@@ -99,6 +101,9 @@ The minimum score and the "no LLM call without passages" branch were added in Sp
 Before that, the model got the question even when nothing relevant was found, and could answer from its own knowledge and make up regulations.
 A short follow-up question (6 words or fewer) is searched together with the previous question, so "What about postgrads?" finds the right passages.
 
+With an uploaded PDF, the frontend sends its `documentUrl` with each question. The search then only looks in that PDF, no chunks are dropped for a low score,
+and the prompt has rules for a document instead of the MARP rules (see [rag.md](rag.md)).
+
 The AI Council (`POST /api/chats/{id}/messages/council`) follows the same steps, but calls `POST /llm/council` instead.
 The llm-proxy asks both models at the same time, then asks the judge model which answer is better.
 See [multi-model-council.md](features/multi-model-council.md).
@@ -110,9 +115,11 @@ See [multi-model-council.md](features/multi-model-council.md).
 | PostgreSQL (`chats`, `messages` tables) | Chat history | orchestrator |
 | Qdrant (`marp_chunks` collection) | Chunk text, vector (384, cosine) and metadata: title, url, published, page_number, chunk_index | indexing-service |
 | RabbitMQ queues | Events waiting to be read | document, chunking, embedding and indexing services |
+| `uploads-data` volume (`/app/uploads`) | Uploaded PDFs, as `<uuid>.pdf` | document-service |
 
-PostgreSQL and Qdrant use Docker volumes, so their data survives `docker compose down`.
-The PDFs themselves aren't stored; they are downloaded and processed in memory.
+PostgreSQL, Qdrant and the uploaded PDFs use Docker volumes, so their data survives `docker compose down`.
+The MARP PDFs themselves aren't stored; they are downloaded and processed in memory.
+Uploaded PDFs are stored, because their citations link to them.
 
 ## Main design decisions
 
@@ -125,6 +132,8 @@ The PDFs themselves aren't stored; they are downloaded and processed in memory.
 - **Same model for chunks and questions.** The retrieval service doesn't load the model. It asks the embedding service, so both sides always use the same model.
 - **Model inside the image.** The embedding model is downloaded when the image is built, so the container starts without internet access to Hugging Face.
 - **Repeatable indexing.** Chunk point IDs are derived from the PDF name, page and chunk number. Re-running ingestion overwrites the same points instead of adding duplicates.
+  Uploaded PDFs are named with a random UUID, so they never overwrite MARP chunks or each other.
+- **Uploads kept apart from MARP.** Uploaded chunks go into the same `marp_chunks` collection, but a MARP question never searches them, and a question about an upload only searches that PDF.
 - **Start-up order.** Compose waits for health checks:
   - The orchestrator waits for the database, the retrieval service and the llm-proxy.
   - The retrieval service waits for the embedding service.

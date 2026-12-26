@@ -106,6 +106,50 @@
   flex-direction: column;
 }
 
+.pdf-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  padding: 1rem 0.75rem;
+  border: 2px dashed var(--text-secondary);
+  border-radius: var(--radius-small);
+  background: var(--bg-surface);
+  text-align: center;
+  cursor: pointer;
+}
+
+.pdf-drop:hover,
+.pdf-drop:focus-within,
+.pdf-drop--over {
+  border-color: var(--accent-text);
+  background: var(--bg-elevated);
+}
+
+/* Otherwise dragging over the text counts as leaving the box, and the highlight flickers. */
+.pdf-drop > span {
+  pointer-events: none;
+}
+
+.pdf-drop-icon {
+  font-size: var(--font-size-icon);
+}
+
+.pdf-drop-title {
+  font-weight: 600;
+}
+
+.pdf-drop-hint,
+.pdf-notice {
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+
+.pdf-notice {
+  margin: -0.25rem 0 0.75rem;
+}
+
 .content {
   display: flex;
   min-width: 0;
@@ -125,6 +169,15 @@
   margin: 0;
   font-size: var(--font-size-body);
   font-weight: 600;
+}
+
+.source {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin-left: 1.5rem;
+  color: var(--text-secondary);
 }
 
 .conversation {

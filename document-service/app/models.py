@@ -31,3 +31,8 @@ class DocumentDiscovered(BaseModel):
 
 class DocumentExtracted(BaseModel):
     document: Document
+
+
+class UploadResponse(BaseModel):
+    title: str
+    url: str

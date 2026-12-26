@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.models import Document
+from app.models import Document, Page
 
 URL = "https://www.lancaster.ac.uk/media/RPL.pdf"
 MARP_PAGE = '<a href="/media/RPL.pdf">Recognition of Prior Learning</a>'
@@ -27,3 +27,42 @@ def test_ingest_publishes_events():
 
     queues = [call.args[0] for call in publish_events.await_args_list]
     assert queues == ["document.discovered", "document.extracted"]
+
+
+# DOC-7 (Integration): an uploaded PDF is saved under a new name and sent on as a
+# document.extracted event. The PDF reader is a stub, RabbitMQ is a mock.
+def test_upload_publishes_document_extracted(tmp_path):
+    document = Document(
+        title="Rules v2", url=URL, published=None, pages=[Page(page_number=1, text="Rule 1")]
+    )
+
+    with (
+        patch("app.main.UPLOAD_DIR", tmp_path),
+        patch("app.main.extract_pdf", return_value=document),
+        patch("app.main.publish_events", AsyncMock()) as publish_events,
+    ):
+        response = TestClient(app).post(
+            "/documents/upload",
+            files={"file": ('Rules "[v2]".pdf', b"%PDF-1.7", "application/pdf")},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Rules v2"
+    assert response.json()["url"].startswith("http://localhost:8001/documents/files/")
+    assert [file.read_bytes() for file in tmp_path.iterdir()] == [b"%PDF-1.7"]
+    assert publish_events.await_args.args[0] == "document.extracted"
+
+
+# DOC-8 (Unit): a file that is not a PDF is refused, and nothing is saved or published.
+def test_upload_refuses_files_that_are_not_pdfs(tmp_path):
+    with (
+        patch("app.main.UPLOAD_DIR", tmp_path),
+        patch("app.main.publish_events", AsyncMock()) as publish_events,
+    ):
+        response = TestClient(app).post(
+            "/documents/upload", files={"file": ("notes.pdf", b"hello", "application/pdf")}
+        )
+
+    assert response.status_code == 400
+    assert list(tmp_path.iterdir()) == []
+    publish_events.assert_not_awaited()
