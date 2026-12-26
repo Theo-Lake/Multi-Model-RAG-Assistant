@@ -17,6 +17,7 @@ The project is split into several small services that talk to each other over HT
 ## Running it
 
 You need Docker (with Docker Compose) and an OpenRouter API key.
+To get a key, create an account at [openrouter.ai](https://openrouter.ai) and create a key under API Keys.
 Give Docker more than 2 GB of memory. With 2 GB the embedding service runs out of memory while it indexes MARP,
 and every answer says it couldn't find anything. With Colima: `colima start --memory 6`.
 
