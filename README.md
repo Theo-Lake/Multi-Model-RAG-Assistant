@@ -1,6 +1,6 @@
-# MARP-Guide
+# Multi-Model-RAG-Assistant
 
-[![CI](https://github.com/Theo-Lake/LU-MARP_Chatbot/actions/workflows/CI.yml/badge.svg)](https://github.com/Theo-Lake/LU-MARP_Chatbot/actions/workflows/CI.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/Theo-Lake/Multi-Model-RAG-Assistant/CI.yml?branch=main&label=Multi-Model-RAG-Assistant-CI&logo=github)](https://github.com/Theo-Lake/Multi-Model-RAG-Assistant/actions/workflows/CI.yml)
 
 
 A chatbot that answers questions about Lancaster University's
@@ -11,6 +11,14 @@ When you ask a question, the most relevant chunks are found and passed to an LLM
 The LLM is told to answer only from those chunks and to cite them. The orchestrator adds the title, page and link to each citation.
 
 The project is split into several small services that talk to each other over HTTP and RabbitMQ.
+
+## Results
+
+**Citation accuracy: 99.7%**
+
+The [test catalogue](frontend/e2e/questions.ts) asks MARP questions and checks whether each answer cites the right PDF and page.
+[`accuracy-average.sh`](accuracy-average.sh) runs it several times and averages the result, because the LLM doesn't always answer the same way.
+See [docs/testing.md](docs/testing.md) for how to run it.
 
 ## Running it
 
@@ -116,8 +124,7 @@ flowchart LR
 | retrieval-service | Returns the chunks closest to a question |
 | llm-proxy | Sends prompts to OpenRouter, and runs the AI Council and its judge. The only service that holds the API key |
 
-Chunking, embedding and indexing were one service in Sprint 1. They were split into three in Sprint 2 (PR #43, 03.12),
-so each one can be changed, tested and restarted on its own. See [architecture.md](docs/architecture.md) and [events.md](docs/events.md).
+See [architecture.md](docs/architecture.md) and [events.md](docs/events.md) for more detail.
 
 ## Tech stack
 
@@ -144,8 +151,8 @@ so each one can be changed, tested and restarted on its own. See [architecture.m
 - [Architecture](docs/architecture.md): how the services communicate, request flow, data stores, design decisions
 - [API](docs/api.md): every REST endpoint with request and response examples
 - [Events](docs/events.md): event schemas, example payloads and the event flow
-- [Chat history (Tier 1 feature)](docs/features/chat-history.md): design, and what was done in Sprint 2
-- [AI Council (Tier 2 feature)](docs/features/multi-model-council.md): two models and a judge model
+- [Chat history](docs/features/chat-history.md): design, and what was done in Sprint 2
+- [AI Council](docs/features/multi-model-council.md): two models and a judge model
 - [Backlog](docs/scrum/backlog.md), [sprint log](docs/scrum/sprint-log.md) and [retrospective](docs/scrum/retrospective.md)
 
 ## Tests
@@ -194,3 +201,19 @@ docker-compose.yml
 pyproject.toml       ruff settings for all Python services
 .env.example
 ```
+
+## How we worked
+
+Built by a team of three over two Scrum sprints, with a backlog, sprint reviews and retrospectives ([docs/scrum](docs/scrum)).
+One example of a change between sprints: chunking, embedding and indexing started as one service and were split into three in Sprint 2,
+so each could be changed, tested and restarted on its own.
+
+## Contributors
+
+This was a three-person team project:
+
+- Theo Scarton Lago ([@Theo-Lake](https://github.com/Theo-Lake))
+- Velislav Karabelyov ([@velislav-gk](https://github.com/velislav-gk))
+- Abdel Rahman Moustafa ([@AbdelRahmanM-107](https://github.com/AbdelRahmanM-107))
+
+The [sprint log](docs/scrum/sprint-log.md) and [retrospective](docs/scrum/retrospective.md) show who worked on what.

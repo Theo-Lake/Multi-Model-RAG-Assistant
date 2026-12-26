@@ -1,4 +1,4 @@
-name: LU-MARP CI
+name: Multi-Model-RAG-Assistant-CI
 
 on:
   pull_request:
