@@ -10,11 +10,16 @@ We download the MARP PDFs, split them into small chunks, and store them in a vec
 When you ask a question, the most relevant chunks are found and passed to an LLM through OpenRouter.
 The LLM is told to answer only from those chunks and to cite them. The orchestrator adds the title, page and link to each citation.
 
+You can also upload your own PDF. Until you remove it or start a new chat, questions are answered from that PDF instead of MARP, also in other chats you open.
+
 The project is split into several small services that talk to each other over HTTP and RabbitMQ.
 
 ## Running it
 
 You need Docker (with Docker Compose) and an OpenRouter API key.
+To get a key, create an account at [openrouter.ai](https://openrouter.ai) and create a key under API Keys.
+Give Docker more than 2 GB of memory. With 2 GB the embedding service runs out of memory while it indexes MARP,
+and every answer says it couldn't find anything. With Colima: `colima start --memory 6`.
 
 The services read the key from a `.env` file in the project root.
 If you don't have one yet, copy the template and put your key in it:
@@ -47,8 +52,19 @@ To stop everything:
 
 ```bash
 docker compose down       # keeps the chat history and the indexed chunks
-docker compose down -v    # also deletes the database and Qdrant volumes
+docker compose down -v    # also deletes the database, Qdrant and uploaded PDF volumes
 ```
+
+### Asking about your own PDF
+
+In the sidebar, above the model button, there is an **Upload a PDF** box. Drop a PDF on it, or click it to choose one.
+
+- The PDF must have selectable text (a scanned PDF is refused) and be 20 MB or smaller.
+- Maths in some LaTeX-made slides can't be read, but the text around it can.
+- When it's uploaded, the top bar shows `Source: <file name>` and a spinner while it's indexed, with how many documents are still ahead of it.
+  Questions can be sent once it's done. Right after the app starts this can take a few minutes, because MARP is indexed first.
+- Questions are then answered only from that PDF, with citations that open it on the right page.
+- Click the X next to the source to go back to MARP. Starting a new chat also goes back to MARP; switching to another chat doesn't.
 
 ### Ports
 
@@ -88,6 +104,7 @@ flowchart LR
 
     user --> FE
     FE -- HTTP --> BE
+    FE -- "POST /documents/upload" --> DS
     BE --> DB
     BE -- "POST /search" --> RS
     BE -- "POST /llm/generate<br/>POST /llm/council" --> LP
@@ -107,9 +124,9 @@ flowchart LR
 
 | Service | What it does |
 |---|---|
-| frontend | Chat UI, list of past chats, model picker, AI Council |
+| frontend | Chat UI, list of past chats, model picker, AI Council, PDF upload |
 | orchestrator | The API the frontend uses. Stores chats, gets matching chunks, builds the prompt, calls the LLM proxy |
-| document-service | Finds and downloads the MARP PDFs, extracts the text page by page |
+| document-service | Finds and downloads the MARP PDFs, accepts uploaded PDFs, extracts the text page by page |
 | chunking-service | Splits the extracted text into overlapping chunks |
 | embedding-service | Turns chunks and questions into vectors |
 | indexing-service | Saves the chunks and their vectors in Qdrant |

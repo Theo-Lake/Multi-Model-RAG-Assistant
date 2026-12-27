@@ -55,7 +55,7 @@ flowchart LR
 ### The judge
 
 - The judge is `mistralai/mistral-nemo`, set as `JUDGE_MODEL` in `llm-proxy/app/config.py`. It is not one of the answering models, so it never judges its own answer.
-- It gets the question, the MARP passages and both answers, and replies with only `A` or `B`.
+- It gets the question, the passages (from MARP or the uploaded PDF) and both answers, and replies with only `A` or `B`.
 - If the judge fails, the first answer is used.
 - If only one model answered, the judge is not called.
 

@@ -31,3 +31,13 @@ class DocumentDiscovered(BaseModel):
 
 class DocumentExtracted(BaseModel):
     document: Document
+
+
+class UploadResponse(BaseModel):
+    title: str
+    url: str
+
+
+class DocumentStatus(BaseModel):
+    ready: bool
+    ahead: int

@@ -70,3 +70,28 @@ def test_search_returns_503_when_embedding_service_is_down():
     assert response.status_code == 503
     assert response.json()["detail"] == "Search is not available"
     query_points.assert_not_awaited()
+
+
+# RET-3 (Unit): with a document_url only that document is searched, and without one the uploaded
+# documents are left out, so MARP answers never use them.
+def test_search_filters_by_document_url():
+    upload = "http://localhost:8001/documents/files/1234.pdf"
+
+    with (
+        patch("httpx.AsyncClient.post", AsyncMock(return_value=embedding_response())),
+        patch(
+            "app.main.qdrant.query_points", AsyncMock(return_value=qdrant_result())
+        ) as query_points,
+    ):
+        client = TestClient(app)
+        client.post("/search", json={"query": "What does it say?", "document_url": upload})
+        client.post("/search", json={"query": "How do I appeal?"})
+
+    only_upload = query_points.await_args_list[0].kwargs["query_filter"]
+    only_marp = query_points.await_args_list[1].kwargs["query_filter"]
+    assert only_upload.must[0].key == "url"
+    assert only_upload.must[0].match.value == upload
+    assert only_upload.must_not is None
+    assert only_marp.must_not[0].key == "url"
+    assert only_marp.must_not[0].match.text == "/documents/files/"
+    assert only_marp.must is None

@@ -1,9 +1,15 @@
 package com.example.orchestrator.dto.retrieval;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 public class CreateSearchRequest {
 
   private String query;
   private int k;
+
+  // Search only this uploaded document. Not set: search only MARP.
+  @JsonProperty("document_url")
+  private String documentUrl;
 
   public CreateSearchRequest() {}
 
@@ -26,5 +32,13 @@ public class CreateSearchRequest {
 
   public void setK(int k) {
     this.k = k;
+  }
+
+  public String getDocumentUrl() {
+    return documentUrl;
+  }
+
+  public void setDocumentUrl(String documentUrl) {
+    this.documentUrl = documentUrl;
   }
 }
