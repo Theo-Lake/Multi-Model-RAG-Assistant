@@ -8,6 +8,15 @@ public class CreateMessageRequest {
   private MessageRole role;
   private String model;
   private List<String> models; // used by the council: the 2 models to compare
+  private String documentUrl; // set while an uploaded PDF is the source, otherwise MARP
+
+  public String getDocumentUrl() {
+    return documentUrl;
+  }
+
+  public void setDocumentUrl(String documentUrl) {
+    this.documentUrl = documentUrl;
+  }
 
   public List<String> getModels() {
     return models;

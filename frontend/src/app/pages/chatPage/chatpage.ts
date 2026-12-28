@@ -19,6 +19,8 @@ import { ChatResponse } from '../../models/chat/chatResponse';
 import { MessageResponse } from '../../models/message/messageResponse';
 
 const JUDGING_MESSAGE_MS = 2000;
+// How often to ask whether an uploaded PDF is indexed yet.
+const INDEXING_POLL_MS = 2000;
 
 // Must match MessageService.NO_CONTEXT_MODEL in the orchestrator.
 const NO_CONTEXT_MODEL = 'MARP Assistant';
@@ -48,10 +50,30 @@ export class Chatpage implements OnInit {
   // True while the AI Council's judge is (probably) choosing between the two answers.
   judging = signal(false);
 
-  // New questions wait until the reply has arrived and (with the council) two models are ticked.
-  // The text box keeps what was typed meanwhile.
+  // The uploaded PDF that questions are about. null: MARP.
+  source = signal<{ title: string; url: string } | null>(null);
+  // Upload progress, errors and hints, shown under the upload box.
+  sourceNotice = signal('');
+  // True while a file is dragged over the upload box.
+  draggingPdf = false;
+  // While the uploaded PDF is being indexed: how many documents are ahead of it. null: ready.
+  indexingAhead = signal<number | null>(null);
+  isIndexing = computed(() => this.indexingAhead() !== null);
+  indexingText = computed(() => {
+    const ahead = this.indexingAhead();
+    if (!ahead) {
+      return 'Indexing your PDF...';
+    }
+    return `Indexing: ${ahead} ${ahead === 1 ? 'document' : 'documents'} ahead of yours`;
+  });
+
+  // New questions wait until the reply has arrived, (with the council) two models are ticked and
+  // an uploaded PDF is indexed. The text box keeps what was typed meanwhile.
   canSend = computed(
-    () => !this.isLoading() && (!this.isCouncil() || this.councilModels().length === COUNCIL_SIZE),
+    () =>
+      !this.isLoading() &&
+      !this.isIndexing() &&
+      (!this.isCouncil() || this.councilModels().length === COUNCIL_SIZE),
   );
 
   selectedModelLabel = computed(() => {
@@ -71,6 +93,7 @@ export class Chatpage implements OnInit {
   }
 
   startNewConversation(): void {
+    this.useMarp();
     this.isCreatingConversation = true;
     this.newConversationTitle = '';
     this.messages.set([]);
@@ -134,6 +157,70 @@ export class Chatpage implements OnInit {
     });
   }
 
+  // The value is cleared, so choosing the same file again still counts as a change.
+  choosePdf(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) {
+      this.uploadPdf(file);
+    }
+  }
+
+  dropPdf(event: DragEvent): void {
+    event.preventDefault();
+    this.draggingPdf = false;
+    const file = event.dataTransfer?.files[0];
+    if (file) {
+      this.uploadPdf(file);
+    }
+  }
+
+  uploadPdf(file: File): void {
+    this.sourceNotice.set(`Uploading ${file.name}...`);
+
+    this.messageService.uploadDocument(file).subscribe({
+      next: (uploaded) => {
+        this.source.set(uploaded);
+        this.sourceNotice.set('');
+        this.indexingAhead.set(0);
+        this.watchIndexing(uploaded.url);
+      },
+      error: (err) => {
+        this.sourceNotice.set(`Upload failed: ${err.error?.detail ?? 'please try again.'}`);
+      },
+    });
+  }
+
+  // Asks every few seconds until the PDF is indexed. Stops when another source is chosen.
+  private watchIndexing(url: string): void {
+    this.messageService.documentStatus(url).subscribe({
+      next: (status) => {
+        if (this.source()?.url !== url) {
+          return;
+        }
+        if (status.ready) {
+          this.indexingAhead.set(null);
+          return;
+        }
+        this.indexingAhead.set(status.ahead);
+        setTimeout(() => this.watchIndexing(url), INDEXING_POLL_MS);
+      },
+      error: () => {
+        if (this.source()?.url === url) {
+          setTimeout(() => this.watchIndexing(url), INDEXING_POLL_MS);
+        }
+      },
+    });
+  }
+
+  // Questions go to MARP again.
+  useMarp(): void {
+    this.source.set(null);
+    this.sourceNotice.set('');
+    this.indexingAhead.set(null);
+  }
+
   sendMessage(text: string): void {
     if (this.canSend() == false) {
       return;
@@ -166,7 +253,8 @@ export class Chatpage implements OnInit {
     const model = this.selectedModel();
     this.loadingModels.set([model]);
 
-    this.messageService.createMessage({ content: text, model }, chatId).subscribe({
+    const request = { content: text, model, documentUrl: this.source()?.url };
+    this.messageService.createMessage(request, chatId).subscribe({
       next: (replies) => {
         const reply = replies.find((m) => m.role === 'assistant');
         if (reply) {
@@ -222,7 +310,8 @@ export class Chatpage implements OnInit {
     const asked = this.councilModels();
     this.loadingModels.set(asked);
 
-    this.messageService.askCouncil({ content: text, models: asked }, chatId).subscribe({
+    const request = { content: text, models: asked, documentUrl: this.source()?.url };
+    this.messageService.askCouncil(request, chatId).subscribe({
       next: (replies) => {
         if (isFirstMessage) {
           this.updateChatTitle(chatId);

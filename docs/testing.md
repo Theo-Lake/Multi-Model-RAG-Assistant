@@ -1,16 +1,16 @@
 # Testing
 
-We have 65 tests. They check each service on its own, the orchestrator with a database, the whole app in a browser, and how often the chatbot cites the right source.
+We have 84 tests. They check each service on its own, the orchestrator with a database, the whole app in a browser, and how often the chatbot cites the right source.
 
 | Part | Tests | Tool | Runs in CI |
 |---|---|---|---|
-| Orchestrator | 27 | JUnit, Mockito | ✅ |
-| Python services | 17 | pytest | ✅ |
+| Orchestrator | 29 | JUnit, Mockito | ✅ |
+| Python services | 34 | pytest | ✅ |
 | Frontend, unit | 17 | Vitest | ✅ |
 | End-to-end | 3 | Playwright | ✅ |
 | Test catalogue | 1 (15 questions) | Playwright | ❌ run by hand |
 
-## Orchestrator (27)
+## Orchestrator (29)
 
 The tests use an in-memory H2 database. The LLM proxy and the retrieval service are always replaced by fakes.
 
@@ -19,25 +19,25 @@ The tests use an in-memory H2 database. The LLM proxy and the retrieval service 
 | `ChatControllerTest` (5) | Listing, opening, creating, renaming and deleting a chat |
 | `MessageControllerTest` (3) | Asking a question returns `201`, a missing chat returns `404`, and the AI Council returns the judge's choice first |
 | `ChatServiceTest` (2) | Saving and deleting a chat |
-| `MessageServiceTest` (9) | A missing chat gives `404`, the MARP passages are sent to the LLM, and passage numbers in an answer become full citations |
+| `MessageServiceTest` (11) | A missing chat gives `404`, the MARP passages are sent to the LLM, passage numbers in an answer become full citations, and the MARP prompt or the uploaded PDF's prompt is used, with the PDF's title filled in |
 | `ChatRepositoryTest` (1) | Deleting a chat also deletes its messages |
 | `MessageRepositoryTest` (1) | A chat only returns its own messages, oldest first |
 | `LLmProxyClientTest`, `RetrievalClientTest` (2) | Replies from the other two services are read correctly |
 | `MessageIntegrationTest` (1) | A question and its answer are saved, from the endpoint down to the database |
 | `ApplicationSmokeTest` (3) | The app starts, connects to the database and answers a request |
 
-## Python services (17)
+## Python services (34)
 
 | Service | What the tests check |
 |---|---|
-| document-service (2) | Every PDF link on the MARP page is found once, and ingesting sends both document events |
+| document-service (18) | Every PDF link on the MARP page is found once, ingesting sends both document events, an uploaded PDF is saved and sent on while a non-PDF is refused, its status counts the documents ahead of it, and `safe_fetch` only downloads from public addresses (13 tests: private addresses, unknown names, redirects, size and time limits) |
 | chunking-service (2) | Long pages are split with an overlap, and chunks keep their page and citation data |
 | embedding-service (8) | Vectors come back with the right ID and in the right order, invalid requests are rejected, and similar texts are closer to each other |
 | indexing-service (2) | Chunks are saved with their citation data, and a document without text saves nothing |
-| retrieval-service (2) | A search returns everything needed for a citation, and gives `503` if the embedding service is down |
+| retrieval-service (3) | A search returns everything needed for a citation, gives `503` if the embedding service is down, and searches only the uploaded PDF or only MARP |
 | llm-proxy (1) | A question is passed to OpenRouter and the answer is returned |
 
-RabbitMQ, Qdrant, OpenRouter and the MARP website are replaced by fakes. Only one embedding test loads the real model.
+RabbitMQ, Qdrant, OpenRouter and the MARP website are replaced by fakes. The `safe_fetch` tests also fake DNS and the websites. Only one embedding test loads the real model.
 
 ## Frontend (17 unit, 3 end-to-end)
 

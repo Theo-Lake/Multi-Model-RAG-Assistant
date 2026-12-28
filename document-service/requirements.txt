@@ -46,3 +46,8 @@ pypdf
 # ----- AIO-PIKA -----
 # Used to connect to RabbitMQ and publish the DocumentDiscovered and DocumentExtracted events for the Embedding/Indexing Service.
 aio-pika
+
+
+# ----- PYTHON-MULTIPART -----
+# Used by FastAPI to read the PDF files uploaded to /documents/upload.
+python-multipart

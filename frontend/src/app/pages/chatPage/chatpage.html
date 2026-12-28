@@ -41,6 +41,26 @@
         }
       </nav>
       <div class="model-controls">
+        <label
+          class="pdf-drop"
+          [class.pdf-drop--over]="draggingPdf"
+          (dragover)="$event.preventDefault(); draggingPdf = true"
+          (dragleave)="draggingPdf = false"
+          (drop)="dropPdf($event)"
+        >
+          <input
+            class="sr-only"
+            type="file"
+            accept="application/pdf"
+            (change)="choosePdf($event)"
+          />
+          <span class="pdf-drop-icon" aria-hidden="true">📄</span>
+          <span class="pdf-drop-title">Upload a PDF</span>
+          <span class="pdf-drop-hint">Drop it here or click to choose</span>
+        </label>
+        @if (sourceNotice()) {
+          <p class="pdf-notice" role="status">{{ sourceNotice() }}</p>
+        }
         <app-model-selector
           [open]="modelSelectorOpen"
           [selectedModel]="selectedModel()"
@@ -58,7 +78,19 @@
 
   <div class="content">
     <header class="topbar">
-      <h1 class="title">MARP Guide / Academic Regulations</h1>
+      <h1 class="title">Multi-Model-RAG-Assistant</h1>
+      <div class="source">
+        <span>Source: {{ source()?.title ?? 'MARP' }}</span>
+        @if (isIndexing()) {
+          <span class="indexing" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            {{ indexingText() }}. Questions can be sent when it's done.
+          </span>
+        }
+        @if (source()) {
+          <app-icon-button icon="X" ariaLabel="Stop using this PDF" (clicked)="useMarp()" />
+        }
+      </div>
     </header>
 
     <main class="conversation" [class.conversation--empty]="messages().length === 0">

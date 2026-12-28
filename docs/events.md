@@ -1,6 +1,6 @@
 # Events
 
-We load the MARP documents with events. Four services each do one step and pass the result on through RabbitMQ, without calling each other directly.
+We load the MARP documents, and uploaded PDFs, with events. Four services each do one step and pass the result on through RabbitMQ, without calling each other directly.
 Answering a question doesn't use events, only HTTP (see [api.md](api.md)).
 
 | Event | Queue | Sent by | Read by |
@@ -9,7 +9,7 @@ Answering a question doesn't use events, only HTTP (see [api.md](api.md)).
 | `DocumentExtracted` | `document.extracted` | document-service | chunking-service |
 | `DocumentChunked` | `document.chunked` | chunking-service | embedding-service |
 | `ChunksEmbedded` | `chunks.embedded` | embedding-service | indexing-service |
-| `ChunksIndexed` | `chunks.indexed` | indexing-service | nothing yet |
+| `ChunksIndexed` | `chunks.indexed` | indexing-service | document-service, to show upload progress |
 
 ## Flow
 
@@ -34,6 +34,7 @@ sequenceDiagram
 ```
 
 1. **Document service** finds the PDF links on the MARP page, downloads the PDFs and extracts the text of each page. It does this on start-up, or when you call `POST /documents/ingest`.
+   An uploaded PDF (`POST /documents/upload`) only sends a `DocumentExtracted` event, and then goes through the same steps.
 2. **Chunking service** splits each page into chunks of 100 words, with a 25-word overlap. A chunk never crosses a page, so we always know which page to cite.
 3. **Embedding service** adds a vector to each chunk, made from the document title and the chunk text.
 4. **Indexing service** saves the chunks in the `marp_chunks` collection in Qdrant.
@@ -124,7 +125,7 @@ The same chunks, each with its vector (`embedding`), plus the model that made th
 
 ### ChunksIndexed
 
-One per PDF, sent once all its chunks are in Qdrant.
+One per PDF, sent once all its chunks are in Qdrant. The document service reads it to know when an uploaded PDF is ready (`GET /documents/status`).
 
 ```json
 { "title": "Collaborative Teaching Partnerships", "url": ".../marp/CTP.pdf", "chunk_count": 178, "collection": "marp_chunks" }
@@ -138,4 +139,4 @@ Open http://localhost:15672 (`guest` / `guest`) and go to **Queues**, or run:
 docker compose exec rabbitmq rabbitmqctl list_queues name messages
 ```
 
-After an ingestion, `document.discovered` and `chunks.indexed` keep filling up because nothing reads them yet. The other three should be empty.
+After an ingestion, `document.discovered` keeps filling up because nothing reads it yet. The other four should be empty.

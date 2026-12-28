@@ -60,8 +60,8 @@ async def pick_best(messages: list[Message], responses: list[GenerateResponse]) 
     judge_sys_message = Message(
         role="system",
         content=(
-            "You judge two answers to a student's question about university regulations. "
-            "The better answer is the one that is supported by the MARP passages and cites them. "
+            "You judge two answers to a question about a document. "
+            "The better answer is the one that is supported by the passages and cites them. "
             "Reply with ONLY the letter A or B."
         ),
     )
@@ -76,7 +76,7 @@ async def pick_best(messages: list[Message], responses: list[GenerateResponse]) 
         role="user",
         content=(
             f"Question: {question}\n\n"
-            f"MARP passages:\n{passages}\n\n"
+            f"Passages:\n{passages}\n\n"
             f"Answer A:\n{responses[0].content}\n\n"
             f"Answer B:\n{responses[1].content}"
         ),

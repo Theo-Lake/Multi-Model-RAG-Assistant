@@ -3,6 +3,7 @@ import logging
 import httpx
 from fastapi import FastAPI, HTTPException
 from qdrant_client import AsyncQdrantClient
+from qdrant_client.models import FieldCondition, Filter, MatchText, MatchValue
 
 from app.config import COLLECTION_NAME, EMBEDDING_SERVICE_URL, QDRANT_URL
 from app.schemas import SearchRequest, SearchResponse, SearchResult
@@ -31,10 +32,20 @@ async def search(req: SearchRequest):
             response.raise_for_status()
         vector = response.json()["embedding"]
 
-        # 2. Find the closest chunks in Qdrant.
+        # 2. Find the closest chunks in Qdrant: in the uploaded document if one is given,
+        # otherwise only in MARP (uploads are the urls that contain /documents/files/).
+        if req.document_url:
+            only = Filter(
+                must=[FieldCondition(key="url", match=MatchValue(value=req.document_url))]
+            )
+        else:
+            only = Filter(
+                must_not=[FieldCondition(key="url", match=MatchText(text="/documents/files/"))]
+            )
         hits = await qdrant.query_points(
             collection_name=COLLECTION_NAME,
             query=vector,
+            query_filter=only,
             limit=req.k,
             with_payload=True,
         )
