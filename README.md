@@ -13,6 +13,14 @@ The LLM is told to answer only from those chunks and to cite them. The orchestra
 You can also upload your own PDF. Until you remove it or start a new chat, questions are answered from that PDF instead of MARP, also in other chats you open.
 
 The project is split into several small services that talk to each other over HTTP and RabbitMQ.
+## Demo
+
+
+
+https://github.com/user-attachments/assets/b7fd2628-6578-4ec1-a62f-c2188d2a1702
+
+
+
 
 ## Results
 
